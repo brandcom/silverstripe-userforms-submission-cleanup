@@ -16,6 +16,7 @@ use SilverStripe\Core\Injector\Injector;
 use SilverStripe\ORM\DB;
 use SilverStripe\Security\Group;
 use SilverStripe\UserForms\Model\EditableFormField\EditableFileField;
+use SilverStripe\UserForms\Model\Submission\SubmittedFileField;
 use SilverStripe\UserForms\Model\Submission\SubmittedForm;
 use SilverStripe\Versioned\Versioned;
 use Symfony\Component\Console\Command\Command;
@@ -81,6 +82,31 @@ class SafeguardsTest extends CleanupTestCase
         $this->assertSame(Command::SUCCESS, $exit);
         $this->assertStringContainsString('1 already gone', $out);
         $this->assertFalse($this->formExists($form->ID));
+    }
+
+    public function testEmptyUploadFieldIsNotCountedAsAlreadyGone(): void
+    {
+        $form = $this->createSubmission('2026-01-01 00:00:00');
+        $field = SubmittedFileField::create();
+        $field->ParentID = $form->ID;
+        $field->Name = 'Upload';
+        $field->write();
+
+        [, $dryOut] = $this->runTask(DeleteExpiredSubmissionsTask::create(), ['--dry-run' => true]);
+        [$exit, $out] = $this->runTask(DeleteExpiredSubmissionsTask::create());
+
+        $this->assertStringContainsString('0 already gone', $dryOut);
+        $this->assertSame(Command::SUCCESS, $exit);
+        $this->assertStringContainsString(
+            'Deleted 1 submissions, uploaded files: 0 deleted, 0 kept (still in use), '
+            . '0 kept (not a form upload), 0 already gone',
+            $out
+        );
+        $this->assertFalse($this->formExists($form->ID));
+        $this->assertSame(0, (int) DB::prepared_query(
+            'SELECT COUNT(*) FROM "SubmittedFormField" WHERE "ID" = ?',
+            [$field->ID]
+        )->value());
     }
 
     public function testDeletesUploadThatOnlyExistsOnLive(): void

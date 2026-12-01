@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A real run no longer reports upload fields without a file as "already gone". The dry run
+  and the orphan task already skipped them, so the numbers of a dry run and the following real
+  run now match. Only the output changes, nothing else is deleted or kept.
+
 ## 1.4.0 (2026-11-18)
 
 Fixes from a code review of 1.3.0.
