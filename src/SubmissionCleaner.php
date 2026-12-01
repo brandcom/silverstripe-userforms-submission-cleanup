@@ -101,7 +101,13 @@ class SubmissionCleaner
         $files = self::emptyCounts();
 
         $this->inDraft(function () use ($form, &$files) {
-            foreach (SubmittedFileField::get()->filter('ParentID', $form->ID) as $field) {
+            // Fields without a file have nothing to remove, the form delete takes them along.
+            // Same filter as the dry run and the orphan task, so all reports count alike.
+            $fields = SubmittedFileField::get()->filter([
+                'ParentID' => $form->ID,
+                'UploadedFileID:GreaterThan' => 0,
+            ]);
+            foreach ($fields as $field) {
                 $files[$this->removeUpload($field)]++;
             }
 
